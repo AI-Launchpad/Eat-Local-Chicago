@@ -1,0 +1,496 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Eat Local Chicago — Full Archive</title>
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --red: #E4002B; --red-dark: #a8001f; --yellow: #41B6E6;
+    --bg: #0d2233; --surface: #16324a; --surface2: #1c3d5a;
+    --border: #2c5578; --text: #ffffff; --muted: #8fb4d1; --green: #22c55e;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: var(--bg); color: var(--text); font-family: 'Inter', sans-serif; font-size: 14px; min-height: 100vh; }
+
+  header {
+    background: var(--red-dark); border-bottom: 3px solid var(--yellow);
+    position: sticky; top: 0; z-index: 200;
+    padding: 10px 20px; display: flex; align-items: center; gap: 12px;
+  }
+  .logo-img { width: 38px; height: 38px; border-radius: 50%; border: 2px solid var(--yellow); object-fit: cover; }
+  .logo-text { font-family: 'Bebas Neue', sans-serif; font-size: 22px; letter-spacing: 1px; color: var(--yellow); line-height: 1; }
+  .logo-sub { font-size: 11px; color: rgba(255,255,255,0.6); font-weight: 500; margin-top: 2px; }
+
+  .api-bar {
+    background: var(--surface2); border-bottom: 1px solid var(--border);
+    padding: 12px 20px; display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+  }
+  .api-bar label { font-size: 12px; color: var(--muted); white-space: nowrap; }
+  .api-input {
+    flex: 1; min-width: 240px; max-width: 520px;
+    background: var(--bg); border: 1px solid var(--border);
+    color: var(--text); padding: 7px 12px; border-radius: 6px;
+    font-size: 13px; font-family: 'Inter', sans-serif; transition: border-color 0.15s;
+  }
+  .api-input:focus { outline: none; border-color: var(--yellow); }
+  .api-input.valid { border-color: var(--green); }
+  .btn-load {
+    background: var(--red); color: white; border: none;
+    padding: 7px 18px; border-radius: 6px; cursor: pointer;
+    font-size: 13px; font-weight: 600; font-family: 'Inter', sans-serif;
+    transition: background 0.15s; white-space: nowrap;
+  }
+  .btn-load:hover { background: #a50d26; }
+  .btn-load:disabled { background: #555; cursor: not-allowed; }
+  .btn-clear {
+    background: none; border: 1px solid var(--border); color: var(--muted);
+    padding: 7px 12px; border-radius: 6px; cursor: pointer;
+    font-size: 12px; font-family: 'Inter', sans-serif;
+    transition: border-color 0.15s, color 0.15s; white-space: nowrap; display: none;
+  }
+  .btn-clear:hover { border-color: #f87171; color: #f87171; }
+  .api-status { font-size: 12px; }
+  .api-status.ok { color: var(--green); }
+  .api-status.err { color: #f87171; }
+  .saved-badge {
+    font-size: 11px; color: var(--green);
+    background: rgba(34,197,94,0.1); border: 1px solid rgba(34,197,94,0.3);
+    padding: 3px 8px; border-radius: 4px; display: none;
+  }
+
+  .season-bar {
+    background: var(--surface); border-bottom: 2px solid var(--border);
+    padding: 0 20px; display: none; align-items: center;
+    overflow-x: auto; scrollbar-width: thin; scrollbar-color: var(--border) transparent;
+  }
+  .season-btn {
+    background: none; border: none; border-bottom: 3px solid transparent;
+    color: var(--muted); padding: 14px 18px;
+    font-size: 13px; font-weight: 600; font-family: 'Bebas Neue', sans-serif;
+    letter-spacing: 0.5px; cursor: pointer; white-space: nowrap;
+    transition: color 0.15s, border-color 0.15s;
+  }
+  .season-btn:hover { color: var(--text); }
+  .season-btn.active { color: var(--yellow); border-bottom-color: var(--yellow); }
+  .season-meta { font-size: 11px; color: var(--muted); padding: 14px 0 14px 8px; white-space: nowrap; }
+
+  .content { max-width: 1400px; margin: 0 auto; padding: 20px; }
+  .state-msg { text-align: center; padding: 60px 20px; color: var(--muted); font-size: 15px; }
+  .state-msg .icon { font-size: 40px; margin-bottom: 12px; }
+  .state-msg p { line-height: 1.8; }
+  .spinner {
+    width: 40px; height: 40px; border: 3px solid var(--border);
+    border-top-color: var(--yellow); border-radius: 50%;
+    animation: spin 0.7s linear infinite; margin: 0 auto 16px;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .video-grid {
+    display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 16px;
+  }
+  .video-card {
+    cursor: pointer; border-radius: 8px; overflow: hidden;
+    background: var(--surface); border: 1px solid var(--border);
+    transition: transform 0.15s, border-color 0.15s;
+  }
+  .video-card:hover { transform: translateY(-2px); border-color: var(--red); }
+  .video-card:hover .play-overlay { opacity: 1; }
+  .thumb-wrap { position: relative; width: 100%; aspect-ratio: 16/9; background: #111; overflow: hidden; }
+  .thumb-wrap img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .play-overlay {
+    position: absolute; inset: 0; background: rgba(0,0,0,0.45);
+    display: flex; align-items: center; justify-content: center;
+    opacity: 0; transition: opacity 0.15s;
+  }
+  .play-btn {
+    width: 52px; height: 52px; background: var(--red); border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 20px; color: white; box-shadow: 0 4px 14px rgba(0,0,0,0.5);
+  }
+  .ep-num {
+    position: absolute; top: 6px; left: 6px;
+    background: rgba(0,0,0,0.75); color: var(--yellow);
+    font-family: 'Bebas Neue', sans-serif; font-size: 13px;
+    padding: 2px 7px; border-radius: 4px;
+  }
+  .card-body { padding: 10px; }
+  .card-title {
+    font-size: 13px; font-weight: 500; line-height: 1.4;
+    display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+  }
+  .card-date { font-size: 11px; color: var(--muted); margin-top: 5px; }
+
+  .load-more-wrap { text-align: center; padding: 24px 0 0; }
+  .btn-more {
+    background: var(--surface2); color: var(--text); border: 1px solid var(--border);
+    padding: 9px 24px; border-radius: 6px; cursor: pointer; font-size: 13px;
+    font-family: 'Inter', sans-serif; transition: border-color 0.15s;
+  }
+  .btn-more:hover { border-color: var(--yellow); color: var(--yellow); }
+
+  .modal-overlay {
+    display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.92);
+    z-index: 1000; align-items: center; justify-content: center; padding: 20px;
+  }
+  .modal-overlay.open { display: flex; }
+  .modal-inner {
+    width: 100%; max-width: 900px; background: #111; border-radius: 10px;
+    overflow: hidden; border: 2px solid var(--red); box-shadow: 0 20px 60px rgba(0,0,0,0.8);
+  }
+  .modal-header {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 10px 14px; background: var(--red-dark); border-bottom: 2px solid var(--yellow); gap: 12px;
+  }
+  .modal-title { font-size: 14px; font-weight: 600; flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .modal-yt-link {
+    color: var(--yellow); text-decoration: none; font-size: 12px; font-weight: 600;
+    white-space: nowrap; border: 1px solid var(--yellow); padding: 4px 10px;
+    border-radius: 4px; transition: background 0.15s;
+  }
+  .modal-yt-link:hover { background: var(--yellow); color: #000; }
+  .modal-close {
+    background: none; border: none; color: white; font-size: 22px;
+    cursor: pointer; padding: 2px 6px; border-radius: 4px; flex-shrink: 0;
+  }
+  .modal-close:hover { background: rgba(255,255,255,0.15); }
+  .modal-player { width: 100%; aspect-ratio: 16/9; background: #000; }
+  .modal-player iframe { width: 100%; height: 100%; border: none; display: block; }
+
+
+  /* ───────── YEAR FILTER ───────── */
+  .year-bar {
+    background: var(--surface); border-bottom: 2px solid var(--border);
+    padding: 10px 20px; display: none; align-items: center; gap: 12px; flex-wrap: wrap;
+  }
+  .year-bar.show { display: flex; }
+  .year-bar label { font-size: 12px; color: var(--muted); white-space: nowrap; font-weight: 600; }
+  .year-select {
+    background: var(--bg); border: 1px solid var(--border);
+    color: var(--text); padding: 6px 12px; border-radius: 6px;
+    font-size: 13px; font-family: 'Inter', sans-serif;
+    cursor: pointer; transition: border-color 0.15s; min-width: 120px;
+  }
+  .year-select:focus { outline: none; border-color: var(--yellow); }
+  .year-count { font-size: 12px; color: var(--muted); }
+
+  @media (max-width: 600px) {
+    .api-bar { flex-direction: column; align-items: stretch; }
+    .api-input { max-width: 100%; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo-img" style="display:flex;align-items:center;justify-content:center;font-size:28px;background:#0d2233;border-radius:50%;">🍕</div>
+  <div>
+    <div class="logo-text">Eat Local Chicago</div>
+    <div class="logo-sub">SEAN ELY &amp; COREY WAGNER · FULL ARCHIVE (LOCAL EATS)</div>
+  </div>
+</header>
+
+<div class="api-bar">
+  <label for="apiKey">YouTube API Key</label>
+  <input type="text" id="apiKey" class="api-input" placeholder="Paste your YouTube Data API v3 key…" autocomplete="off" spellcheck="false" value="AIzaSyDloEwqvPNsHuFmfvrFSjnAOude5ke7puQ">
+  <button class="btn-load" id="btnLoad" onclick="loadChannel()">Load All Videos</button>
+  <button class="btn-clear" id="btnClear" onclick="clearKey()" title="Forget saved key">Forget Key</button>
+  <span class="saved-badge" id="savedBadge">🔑 Key saved</span>
+  <span class="api-status" id="apiStatus"></span>
+</div>
+
+<div class="season-bar" id="seasonBar" style="display:none"></div>
+<div class="year-bar" id="yearBar">
+  <label for="yearSelect">📅 Filter by Year:</label>
+  <select id="yearSelect" class="year-select" onchange="filterByYear()">
+    <option value="all">All Years</option>
+  </select>
+  <span class="year-count" id="yearCount"></span>
+</div>
+
+
+<div class="content" id="content">
+  <div class="state-msg">
+    <div class="icon">🎬</div>
+    <p>Paste your YouTube API key above and hit <strong>Load All Seasons</strong><br>
+    to browse every episode of Eat Local Chicago.</p>
+  </div>
+</div>
+
+<div class="modal-overlay" id="modal" onclick="handleOverlayClick(event)">
+  <div class="modal-inner">
+    <div class="modal-header">
+      <div class="modal-title" id="modal-title"></div>
+      <a class="modal-yt-link" id="modal-yt-link" href="#" target="_blank">▶ Open on YouTube</a>
+      <button class="modal-close" onclick="closeModal()">✕</button>
+    </div>
+    <div class="modal-player" id="modal-player"></div>
+  </div>
+</div>
+
+<script>
+const CHANNEL_ID = 'UC9be5SXGslGREgY-QVcQ2OQ';
+const STORAGE_KEY = 'eatlocal_api_key';
+let uploadsPlaylistId = null;
+let pageTokens = {}, loadedVideos = {};
+let totalVideos = 0;
+let allVideos = [];  // sorted oldest to newest
+let activeYear = "all";
+let apiKey = 'AIzaSyDloEwqvPNsHuFmfvrFSjnAOude5ke7puQ';
+
+const BASE = 'https://www.googleapis.com/youtube/v3';
+
+// ── Key persistence ────────────────────────────────────────────────────────
+function loadSavedKey() {
+  try {
+    const saved = localStorage.getItem(STORAGE_KEY);
+    if (saved) {
+      document.getElementById('apiKey').value = saved;
+      document.getElementById('apiKey').classList.add('valid');
+      document.getElementById('savedBadge').style.display = 'inline';
+      document.getElementById('btnClear').style.display = 'inline';
+      return saved;
+    }
+  } catch(e) {}
+  return null;
+}
+
+function saveKey(key) {
+  try {
+    localStorage.setItem(STORAGE_KEY, key);
+    document.getElementById('savedBadge').style.display = 'inline';
+    document.getElementById('btnClear').style.display = 'inline';
+  } catch(e) {}
+}
+
+function clearKey() {
+  try { localStorage.removeItem(STORAGE_KEY); } catch(e) {}
+  document.getElementById('apiKey').value = '';
+  document.getElementById('apiKey').classList.remove('valid');
+  document.getElementById('savedBadge').style.display = 'none';
+  document.getElementById('btnClear').style.display = 'none';
+  document.getElementById('content').innerHTML =
+    '<div class="state-msg"><div class="icon">🎬</div><p>Paste your YouTube API key above and hit <strong>Load All Videos</strong>.</p></div>';
+  setStatus('Key forgotten', '');
+  apiKey = '';
+  uploadsPlaylistId = null; loadedVideos = {}; pageTokens = {}; totalVideos = 0;
+}
+
+// ── API fetch ──────────────────────────────────────────────────────────────
+async function ytFetch(endpoint, params) {
+  const qs = new URLSearchParams({ ...params, key: apiKey }).toString();
+  const url = `${BASE}/${endpoint}?${qs}`;
+  let resp;
+  try { resp = await fetch(url); }
+  catch(e) { throw new Error('Network error — check your internet connection'); }
+  const data = await resp.json();
+  if (data.error) {
+    const msg = data.error.errors?.[0]?.message || data.error.message || 'API error';
+    const reason = data.error.errors?.[0]?.reason || '';
+    if (reason === 'keyInvalid' || data.error.code === 400) throw new Error('Invalid API key — check you copied it correctly');
+    if (data.error.code === 403) throw new Error('API key rejected — make sure YouTube Data API v3 is enabled in Google Cloud Console');
+    throw new Error(msg);
+  }
+  return data;
+}
+
+function setStatus(msg, cls='') {
+  const el = document.getElementById('apiStatus');
+  el.textContent = msg; el.className = 'api-status ' + cls;
+}
+
+function showLoading(msg) {
+  document.getElementById('content').innerHTML =
+    `<div class="state-msg"><div class="spinner"></div><p>${msg}</p></div>`;
+}
+
+// ── Load channel ───────────────────────────────────────────────────────────
+async function loadChannel() {
+  apiKey = document.getElementById('apiKey').value.trim();
+  if (!apiKey) { setStatus('Paste an API key first', 'err'); return; }
+
+  const btn = document.getElementById('btnLoad');
+  btn.disabled = true; btn.textContent = 'Loading…';
+  setStatus('Fetching channel info…');
+  showLoading('Loading all videos…');
+
+  try {
+    // Get the uploads playlist ID from the channel
+    const channelData = await ytFetch('channels', {
+      part: 'contentDetails,statistics', id: CHANNEL_ID
+    });
+    uploadsPlaylistId = channelData.items[0].contentDetails.relatedPlaylists.uploads;
+    totalVideos = parseInt(channelData.items[0].statistics.videoCount) || 0;
+
+    saveKey(apiKey);
+    document.getElementById('apiKey').classList.add('valid');
+
+    // Load all videos
+    loadedVideos[uploadsPlaylistId] = [];
+    pageTokens[uploadsPlaylistId] = null;
+    do {
+      await loadPlaylistPage(uploadsPlaylistId);
+      const loaded = loadedVideos[uploadsPlaylistId].length;
+      showLoading(`Loading all videos… (${loaded}${totalVideos ? ' of ~' + totalVideos : ''})`);
+    } while (pageTokens[uploadsPlaylistId]);
+
+    // Sort oldest → newest
+    allVideos = [...loadedVideos[uploadsPlaylistId]].sort((a, b) => {
+      return new Date(a.publishedAt) - new Date(b.publishedAt);
+    });
+
+    buildYearFilter();
+    const count = allVideos.length;
+    setStatus(`✓ ${count} videos loaded`, 'ok');
+    renderFiltered();
+
+  } catch(e) {
+    setStatus('Error: ' + e.message, 'err');
+    document.getElementById('content').innerHTML = `
+      <div class="state-msg">
+        <div class="icon">⚠️</div>
+        <p><strong>Couldn't load.</strong><br>${e.message}</p>
+      </div>`;
+  } finally {
+    btn.disabled = false; btn.textContent = 'Load All Videos';
+  }
+}
+
+// ── Season bar removed — single 'All Videos' feed ──────────────────────
+
+async function loadPlaylistPage(playlistId) {
+  const token = pageTokens[playlistId] || '';
+  const data = await ytFetch('playlistItems', {
+    part: 'snippet', playlistId, maxResults: 50, pageToken: token
+  });
+  const items = (data.items || []).map(item => {
+    const sn = item.snippet;
+    return {
+      videoId: sn.resourceId?.videoId,
+      title: sn.title,
+      publishedAt: sn.publishedAt,
+      position: sn.position,
+      thumb: sn.thumbnails?.medium?.url || `https://img.youtube.com/vi/${sn.resourceId?.videoId}/mqdefault.jpg`,
+    };
+  }).filter(v => v.videoId && v.title !== 'Deleted video' && v.title !== 'Private video');
+
+  loadedVideos[playlistId] = (loadedVideos[playlistId] || []).concat(items);
+  pageTokens[playlistId] = data.nextPageToken || null;
+}
+
+
+// ── Year filter ────────────────────────────────────────────────────────────
+function buildYearFilter() {
+  const years = [...new Set(allVideos
+    .filter(v => v.publishedAt)
+    .map(v => new Date(v.publishedAt).getFullYear())
+  )].sort((a, b) => a - b);
+
+  const sel = document.getElementById('yearSelect');
+  sel.innerHTML = '<option value="all">All Years</option>';
+  years.forEach(y => {
+    const opt = document.createElement('option');
+    opt.value = y; opt.textContent = y;
+    sel.appendChild(opt);
+  });
+  document.getElementById('yearBar').classList.add('show');
+}
+
+function filterByYear() {
+  activeYear = document.getElementById('yearSelect').value;
+  renderFiltered();
+}
+
+function renderFiltered() {
+  const videos = activeYear === 'all'
+    ? allVideos
+    : allVideos.filter(v => v.publishedAt && new Date(v.publishedAt).getFullYear() == activeYear);
+
+  const count = document.getElementById('yearCount');
+  if (count) count.textContent = `${videos.length} video${videos.length !== 1 ? 's' : ''}`;
+
+  renderGrid(null, videos);
+}
+
+// ── Render grid ────────────────────────────────────────────────────────────
+function renderGrid(playlistId, videosOverride) {
+  const videos = videosOverride || (playlistId ? loadedVideos[playlistId] || [] : allVideos);
+
+  if (!videos.length) {
+    document.getElementById('content').innerHTML =
+      '<div class="state-msg"><div class="icon">📭</div><p>No videos found.</p></div>';
+    return;
+  }
+
+  const wrap = document.createDocumentFragment();
+  const grid = document.createElement('div');
+  grid.className = 'video-grid';
+
+  videos.forEach((v, idx) => {
+    const card = document.createElement('div');
+    card.className = 'video-card';
+    const date = v.publishedAt
+      ? new Date(v.publishedAt).toLocaleDateString('en-US', {month:'short', day:'numeric', year:'numeric'})
+      : '';
+    const ep = allVideos.indexOf(v) + 1 || idx + 1;
+    card.innerHTML = `
+      <div class="thumb-wrap">
+        <img src="${v.thumb}" alt="" loading="lazy">
+        <div class="play-overlay"><div class="play-btn">▶</div></div>
+        <div class="ep-num">Ep ${ep}</div>
+      </div>
+      <div class="card-body">
+        <div class="card-title">${v.title}</div>
+        <div class="card-date">${date}</div>
+      </div>`;
+    card.onclick = () => openModal(v);
+    grid.appendChild(card);
+  });
+  wrap.appendChild(grid);
+
+  // All episodes loaded automatically — no "Load more" needed
+
+  const content = document.getElementById('content');
+  content.innerHTML = '';
+  content.appendChild(wrap);
+}
+
+// ── Modal ──────────────────────────────────────────────────────────────────
+function openModal(v) {
+  document.getElementById('modal-title').textContent = v.title;
+  document.getElementById('modal-yt-link').href = `https://www.youtube.com/watch?v=${v.videoId}`;
+  document.getElementById('modal-player').innerHTML =
+    `<iframe src="https://www.youtube-nocookie.com/embed/${v.videoId}?autoplay=1&rel=0"
+      allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+      allowfullscreen></iframe>`;
+  document.getElementById('modal').classList.add('open');
+  document.body.style.overflow = 'hidden';
+}
+
+function closeModal() {
+  document.getElementById('modal').classList.remove('open');
+  document.getElementById('modal-player').innerHTML = '';
+  document.body.style.overflow = '';
+}
+
+function handleOverlayClick(e) {
+  if (e.target === document.getElementById('modal')) closeModal();
+}
+
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeModal(); });
+document.getElementById('apiKey').addEventListener('keydown', e => {
+  if (e.key === 'Enter') loadChannel();
+});
+
+// ── Auto-load on open if key is saved ─────────────────────────────────────
+window.addEventListener('DOMContentLoaded', () => {
+  const saved = loadSavedKey();
+  if (saved) {
+    apiKey = saved;
+    loadChannel();
+  }
+});
+</script>
+</body>
+</html>
